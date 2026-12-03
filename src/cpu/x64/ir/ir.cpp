@@ -562,7 +562,13 @@ void ir_t::def_use(
     }
 }
 
-dim_t n_ops_unrolled(const ir_t &ir, int n_levels) {
+namespace {
+
+// Returns the number of operations of `ir` that `counts` accepts, with every
+// loop of its `n_levels` innermost nesting levels unrolled. The walk of
+// `n_ops_unrolled()` and `n_inject_postops_unrolled()`.
+template <typename counts_t>
+dim_t n_unrolled(const ir_t &ir, int n_levels, const counts_t &counts) {
     // The code outside every loop, then one entry per open loop, the innermost
     // last.
     //   n_ops - operations so far, with each closed inner loop counted unrolled
@@ -580,7 +586,7 @@ dim_t n_ops_unrolled(const ir_t &ir, int n_levels) {
             continue;
         }
         if (op.kind != op_kind_t::loop_end) {
-            regions.back().n_ops++;
+            regions.back().n_ops += counts(op);
             continue;
         }
 
@@ -591,13 +597,27 @@ dim_t n_ops_unrolled(const ir_t &ir, int n_levels) {
         const op_t &begin = ir.ops()[op.match];
         const int level = body.level + 1;
         const bool is_unrolled = level <= n_levels && !begin.init_is_reg;
-        // A loop that stays adds its `loop_begin` and `loop_end`.
-        outer.n_ops += is_unrolled ? body.n_ops * begin.imm : body.n_ops + 2;
+        // A loop that stays adds its `loop_begin` and `loop_end` when `counts`
+        // accepts them.
+        outer.n_ops += is_unrolled ? body.n_ops * begin.imm
+                                   : body.n_ops + counts(begin) + counts(op);
         outer.level = std::max(outer.level, level);
     }
 
-    assert(regions.size() == 1 && "n_ops_unrolled: unclosed loop");
+    assert(regions.size() == 1 && "n_unrolled: unclosed loop");
     return regions.back().n_ops;
+}
+
+} // namespace
+
+dim_t n_ops_unrolled(const ir_t &ir, int n_levels) {
+    return n_unrolled(ir, n_levels, [](const op_t &) { return true; });
+}
+
+dim_t n_inject_postops_unrolled(const ir_t &ir, int n_levels) {
+    return n_unrolled(ir, n_levels, [](const op_t &op) {
+        return op.kind == op_kind_t::inject_postops;
+    });
 }
 
 } // namespace ir
