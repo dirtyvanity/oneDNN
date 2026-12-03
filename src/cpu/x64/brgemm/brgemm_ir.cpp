@@ -1641,13 +1641,6 @@ status_t init_nest_confs(
     VCONDCHECK_BRGEMM_IR(IMPLICATION(!is_tmul && brg.with_bias,
                                  brg.dt_bias == data_type::f32),
             VERBOSE_UNSUPPORTED_BIAS_CFG);
-
-    // TODO: accept the post-ops on the TMUL compute path after testing them on
-    // the rows of its tiles.
-    VCONDCHECK_BRGEMM_IR(IMPLICATION(is_tmul,
-                                 !conf.nest_with_post_ops.store.has_stage(
-                                         output_stage_t::injector_postops)),
-            VERBOSE_UNSUPPORTED_FEATURE, "post-ops on tiles");
     return status::success;
 }
 
