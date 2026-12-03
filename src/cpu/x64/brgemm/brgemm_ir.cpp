@@ -1174,12 +1174,14 @@ void set_level_forms(
 // the nest alone with no loop unrolled.
 //
 // From `looped_ir`, `ir::n_ops_unrolled()` predicts the op count with the `n`
-// innermost levels that have a loop unrolled, and `n` grows while that count
-// times `code_bytes_per_op()` fits in half of L1i. The prediction still counts
-// the pointer steps of the levels it unrolls, so the nest built with `n` levels
+// innermost levels that have a loop unrolled, and
+// `ir::n_inject_postops_unrolled()` how many of them are injector runs. `n`
+// grows while the runs at `run_bytes` each and the other ops at
+// `code_bytes_per_op()` fit in half of L1i. The prediction still counts the
+// pointer steps of the levels it unrolls, so the nest built with `n` levels
 // unrolled is never larger than predicted.
-int n_levels_to_unroll(
-        const conf_t &cfg, nest_conf_t nest_cfg, ir::ir_t &looped_ir) {
+int n_levels_to_unroll(const conf_t &cfg, nest_conf_t nest_cfg,
+        size_t run_bytes, ir::ir_t &looped_ir) {
 
     set_level_forms(nest_cfg, cfg.blocking, 0);
     const std::unique_ptr<compute_path_t> cp
@@ -1196,10 +1198,31 @@ int n_levels_to_unroll(
     int n = 0;
     while (n < n_loop_levels) {
         const dim_t n_ops = ir::n_ops_unrolled(looped_ir, n + 1);
-        if ((double)n_ops * bytes_per_op > budget) break;
+        const dim_t n_runs = ir::n_inject_postops_unrolled(looped_ir, n + 1);
+        const double bytes = (double)(n_ops - n_runs) * bytes_per_op
+                + (double)n_runs * (double)run_bytes;
+        if (bytes > budget) break;
         n++;
     }
     return n;
+}
+
+// Returns the size in bytes of the code of the largest injector run of the nest
+// of `nest_cfg` for `isa`: the run on the rows that one output path call gets.
+// 0 when the nest has no `injector_postops` stage.
+size_t injector_run_bytes(
+        cpu_isa_t isa, const conf_t &cfg, const nest_conf_t &nest_cfg) {
+    const store_conf_t &store_cfg = nest_cfg.store;
+    if (!store_cfg.has_stage(output_stage_t::injector_postops)) return 0;
+
+    // The rows of a tile, one register each, as `emit_post_ops_stage()` gives
+    // them to the injector.
+    std::vector<dim_t> out_byte_off;
+    for (int bd = 0; bd < cfg.compute_path.rows_per_output_path_call; bd++) {
+        out_byte_off.push_back(cfg.store_off(store_cfg, bd, 0));
+    }
+    return ir::inject_postops_run_bytes(isa, postops_config(cfg), out_byte_off,
+            store_cfg.max_postops_rhs_regs, /*n_workspace_vecs=*/0);
 }
 
 // Builds the IR of `cfg` with as many innermost levels of each nest unrolled
@@ -1208,11 +1231,12 @@ int n_levels_to_unroll(
 // A call runs one nest, so `n_levels_to_unroll()` sizes each nest on its own,
 // and each nest can use the whole budget. The kernel is then built with the
 // level forms of each nest. A kernel with one nest that unrolls no level is
-// the IR that sized its nest, and is not built again.
-void build_unrolled_ir(conf_t cfg, ir::ir_t &ir) {
+// the IR that sized its nest, and is not built again. `run_bytes` is the size
+// of the largest injector run (`injector_run_bytes()`).
+void build_unrolled_ir(conf_t cfg, size_t run_bytes, ir::ir_t &ir) {
     ir::ir_t looped_ir_without_post_ops;
-    const int n_without_post_ops = n_levels_to_unroll(
-            cfg, cfg.nest_without_post_ops, looped_ir_without_post_ops);
+    const int n_without_post_ops = n_levels_to_unroll(cfg,
+            cfg.nest_without_post_ops, run_bytes, looped_ir_without_post_ops);
 
     if (!cfg.are_post_ops_applicable() && n_without_post_ops == 0) {
         ir = std::move(looped_ir_without_post_ops);
@@ -1223,8 +1247,8 @@ void build_unrolled_ir(conf_t cfg, ir::ir_t &ir) {
 
     if (cfg.are_post_ops_applicable()) {
         ir::ir_t looped_ir_with_post_ops;
-        const int n_with_post_ops = n_levels_to_unroll(
-                cfg, cfg.nest_with_post_ops, looped_ir_with_post_ops);
+        const int n_with_post_ops = n_levels_to_unroll(cfg,
+                cfg.nest_with_post_ops, run_bytes, looped_ir_with_post_ops);
         set_level_forms(cfg.nest_with_post_ops, cfg.blocking, n_with_post_ops);
     }
 
@@ -1716,7 +1740,11 @@ struct jit_brgemm_ir_kernel_t : public brgemm_kernel_t {
         // TODO: give vector kernels a code size budget too, after measuring
         // them. Their compute path then needs `code_bytes_per_op()`.
         if (conf_.compute_path.kind == compute_path_kind_t::tmul) {
-            build_unrolled_ir(conf_, ir);
+            // An injector run emits far more code than an average op, so the
+            // largest one is measured before the levels are sized.
+            const size_t run_bytes = injector_run_bytes(
+                    max_cpu_isa(), conf_, conf_.nest_with_post_ops);
+            build_unrolled_ir(conf_, run_bytes, ir);
         } else {
             const std::unique_ptr<compute_path_t> cp
                     = make_compute_path(ir, conf_);
