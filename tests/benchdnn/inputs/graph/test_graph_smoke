@@ -1,1 +1,3 @@
-# TBA
+--batch=op/harness_op_smoke
+--batch=pattern/harness_pattern_smoke
+--batch=complex_fusion/harness_fusion_smoke
