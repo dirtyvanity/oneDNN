@@ -127,6 +127,41 @@ TEST(primitive_cache_test, TestCacheHit) {
 #endif
     ASSERT_EQ(get_primitive_cache_size(), 2);
 }
+
+TEST(primitive_cache_test, TestConvUnitDimStrides) {
+    SKIP_IF(get_test_engine_kind() != engine::kind::cpu,
+            "Test is CPU specific.");
+
+    using dt = memory::data_type;
+
+    set_primitive_cache_capacity(0);
+    set_primitive_cache_capacity(16);
+
+    engine eng(engine::kind::cpu, 0);
+    memory::desc io_a({1, 1, 2}, dt::f32, {2, 2, 1});
+    memory::desc io_b({1, 1, 2}, dt::f32, {2, 1, 1});
+    memory::desc wei({1, 1, 2}, dt::f32, memory::format_tag::any);
+
+    primitive_attr attr;
+    attr.set_scratchpad_mode(scratchpad_mode::user);
+
+    convolution_forward::primitive_desc pd_a(eng, prop_kind::forward_inference,
+            algorithm::convolution_direct, io_a, wei, memory::desc(), io_a, {1},
+            {0}, {1}, attr);
+    convolution_forward::primitive_desc pd_b(eng, prop_kind::forward_inference,
+            algorithm::convolution_direct, io_b, wei, memory::desc(), io_b, {1},
+            {0}, {1}, attr);
+
+    ASSERT_STREQ(pd_a.impl_info_str(), pd_b.impl_info_str());
+    ASSERT_EQ(pd_a.scratchpad_desc().get_size(),
+            pd_b.scratchpad_desc().get_size());
+
+    convolution_forward prim_a(pd_a);
+    const int cache_size_after_a = get_primitive_cache_size();
+    ASSERT_GE(cache_size_after_a, 1);
+    convolution_forward prim_b(pd_b);
+    ASSERT_EQ(get_primitive_cache_size(), cache_size_after_a);
+}
 #endif
 
 } // namespace dnnl
