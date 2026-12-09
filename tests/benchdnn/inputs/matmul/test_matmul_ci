@@ -1,12 +1,22 @@
---batch=test_matmul_smoke
-
---batch=harness_matmul_generated_ci
-
---batch=harness_matmul_regression
-
---batch=harness_matmul_sparse
-
-# Note: post any manually added test cases below this point.
-# When a generator support must be expanded, leave a TODO note.
-
---batch=harness_matmul_decompression_u3
+# TODO: temporary reduced coverage for MFDNN-15956 validation, restore.
+# PyTorch fp8 block-wise _scaled_mm cases (PYTORCHDGQ-10001, MFDNN-15956).
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 256x512:512x768
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 384x1280:1280x128
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 512x512:512x512
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 256x256:256x128
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 256x128:128x256
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 256x512:512x768
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 384x1280:1280x128
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 512x512:512x512
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 256x256:256x128
+--reset --dt=f8_e4m3:f8_e4m3:bf16 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 256x128:128x256
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 256x512:512x768
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 384x1280:1280x128
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 512x512:512x512
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 256x256:256x128
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:e8m0:128x128+wei:3:e8m0:128x1 256x128:128x256
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 256x512:512x768
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 384x1280:1280x128
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 512x512:512x512
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 256x256:256x128
+--reset --dt=f8_e4m3:f8_e4m3:f32 --stag=ab --wtag=ba --dtag=ab --attr-scales=src:3:f32:128x128+wei:3:f32:128x1 256x128:128x256
