@@ -1150,7 +1150,9 @@ status_t init_conf(conv_gemm_conf_t &jcp,
 
     // Does int8 conv ever need to support ncsp input format
     VDISPATCH_CONV_IC(
-            !(is_int8_conv && !src_d.matches_one_of_tag(default_dat_tag)),
+            !(is_int8_conv
+                    && (!jcp.is_nspc
+                            || !src_d.matches_one_of_tag(default_dat_tag))),
             VERBOSE_UNSUPPORTED_DT);
 
     CHECK(attr.set_default_formats(&dst_md));
